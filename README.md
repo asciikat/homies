@@ -166,9 +166,10 @@ Samaritans).
 
 ## Full screen in Mission Possible
 
-Inside Mission Possible the Hood fills the screen. Tap any empty bit of the screen to close it, open
-ground on the map included. Homies, buttons and cards don't count, and nor does a near miss on
-someone, a drag or a scroll. The button in the top bar works too.
+Inside Mission Possible the Hood fills the screen, and the button in the top bar closes it. In
+Mission Possible Pro a tap or click anywhere that isn't a homie, a button or a box closes it too,
+open ground on the map included (Pro asks for this with `tap: true` in its `fullscreen-state`
+message).
 
 ## Data
 

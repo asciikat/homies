@@ -1243,8 +1243,7 @@ const Hood = (() => {
     for (const n of nodes.values()){ const d = Math.hypot(n.x - px, n.y - py); if (d < bd){ best = n; bd = d; } }
     if (best){ Sound.play('tap'); homieSheet(best.h.id); return; }
     if (Math.hypot(px - safe.x, py - safe.y) < mr() * 1.4){ Sound.play('tap'); setSafehouse(true); return; }
-    // open ground: not a near miss on someone, so it can close full screen (see "tap the screen")
-    e.openGround = ![...nodes.values()].some(n => Math.hypot(n.x - px, n.y - py) < mr() + 24) && Math.hypot(px - safe.x, py - safe.y) > mr() * 1.4 + 14;
+    e.openGround = true; // nobody here, so it can close full screen (see "tap the screen")
   });
   new ResizeObserver(resize).observe(wrap);
   new IntersectionObserver(es => { onScreen = es[0].isIntersecting; if (onScreen) kick(); }).observe(cv);
@@ -2346,7 +2345,7 @@ addEventListener('message', e => {
   if (!EMBED || e.origin !== location.origin || e.source !== window.parent) return;
   const d = e.data;
   if (d && d.source === 'mission-possible' && d.type === 'fullscreen-state'){
-    fullOn = !!d.on;
+    tapCloses = !!d.on && !!d.tap;
     const b = $('#fs-btn');
     b.setAttribute('aria-label', d.on ? 'Shrink' : 'Full screen');
     b.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d.on ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'}"/></svg>`;
@@ -2355,30 +2354,35 @@ addEventListener('message', e => {
 const Bridge = { send(msg){ if (!EMBED || window.parent === window) return; try { window.parent.postMessage(Object.assign({source: 'homies', v: 4}, msg), location.origin); } catch (e) {} } };
 
 /* ---------- tap the screen to close full screen ---------- */
-// Full screen inside Mission Possible: a tap on any empty bit of The Hood closes it, open ground on
-// the map included. Homies, buttons and cards don't count, and nor does a near miss, a drag, a
-// scroll or a long press. With the keyboard up or something half typed, the first tap only leaves the box.
-let fullOn = false;
+// Full screen inside Mission Possible Pro, a tap or click anywhere closes The Hood, open ground on the
+// map included, unless it's on something you can use (a homie, a button, a box). A drag, or the second
+// half of a double-click, doesn't count. On a touch screen nor does a long press, and with the
+// keyboard up or text selected the first tap only puts that away. Pro asks for it by sending
+// `tap: true` with fullscreen-state; other apps that open The Hood don't get it.
+let tapCloses = false;
 {
-  const IN_USE = 'a, button, input, select, textarea, label, summary, form, li, [data-act], [role="button"], .mission, .alert, .sheet, .win, .toast';
+  const IN_USE = 'a, button, input, select, textarea, label, summary, [data-act], [role="button"], .sheet, .win, .toast';
+  const NO_KEYBOARD = '[type="checkbox"], [type="radio"], [type="range"], [type="date"], [type="time"], [type="file"]';
   const inUse = el => !!el && !!el.closest(IN_USE);
-  let down = null, usedAt = -Infinity;
+  let down = null, used = null; // used: the last thing used, where and when
   document.addEventListener('pointerdown', e => {
     const {target: t, clientX: x, clientY: y, timeStamp: at} = e;
+    const touch = e.pointerType !== 'mouse';
     down = null;
-    if (inUse(t)){ usedAt = at; return; }
-    if (!fullOn || !e.isPrimary || e.button || at - usedAt < 500 || String(getSelection())) return;
-    const box = document.activeElement;
-    if (box && box.matches('input, textarea') && (e.pointerType !== 'mouse' || box.value)) return;
-    if ([[0, -12], [12, 0], [0, 12], [-12, 0]].some(([dx, dy]) => inUse(document.elementFromPoint(x + dx, y + dy)))) return;
+    if (inUse(t)){ used = {x, y, at}; return; }
+    if (!tapCloses || !e.isPrimary || e.button || (used && at - used.at < 500 && Math.hypot(x - used.x, y - used.y) < 30)) return;
     if (t.clientWidth && x >= t.getBoundingClientRect().left + t.clientLeft + t.clientWidth) return; // the scrollbar
-    down = {x, y, at};
+    const box = document.activeElement;
+    const typing = touch && !!box && box.matches('textarea, input') && !box.matches(NO_KEYBOARD);
+    down = {x, y, at, touch, box: typing ? box : null, picked: touch && !!String(getSelection())};
   }, true);
   document.addEventListener('click', e => {
     const d = down; down = null;
-    if (!d || !fullOn || inUse(e.target) || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 10 || e.timeStamp - d.at >= 600 || String(getSelection())) return;
+    if (!d || !tapCloses || inUse(e.target) || Math.hypot(e.clientX - d.x, e.clientY - d.y) >= (d.touch ? 24 : 10) || (d.touch && e.timeStamp - d.at >= 600)) return;
     if (e.target.id === 'map' && !e.openGround) return;
-    Bridge.send({type: 'fullscreen'});
+    if (d.box) d.box.blur();
+    if (d.picked) getSelection().removeAllRanges();
+    if (!d.box && !d.picked) Bridge.send({type: 'fullscreen'});
   });
 }
 
