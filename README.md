@@ -164,6 +164,12 @@ text if you've saved a number), a text that asks for nothing, a 30-second
 breathing exercise, and crisis lines (Lifeline 13 11 14, Beyond Blue, 988,
 Samaritans).
 
+## Full screen in Mission Possible
+
+Inside Mission Possible the Hood fills the screen. Tap any empty bit of the screen to close it, open
+ground on the map included. Homies, buttons and cards don't count, and nor does a near miss on
+someone, a drag or a scroll. The button in the top bar works too.
+
 ## Data
 
 Saved in this browser (`localStorage`, key `homies.hood.v1`). Use **☰ → Back up** now
